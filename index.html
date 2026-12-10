@@ -342,7 +342,7 @@ function introHTML(){
 function render(){
   document.body.classList.toggle("bg",!intro);document.body.classList.toggle("ini",intro);
   if(intro){$("#app").innerHTML=introHTML();return}
-  let h=`<div class="top"><b>Pit Wall Dynasty</b><span>${esc(tn())} · ${CATS[S.cat].n} · Temporada ${S.season}, corrida ${Math.min(S.race,RACES)} de ${RACES}</span><span title="Pontos de habilidade disponíveis">Habilidade: ${fmt1(S.sp)}</span><span class="money ${S.money<0?"neg":""}">${S.money<0?"−":""}${f(Math.abs(S.money))}</span></div><div class="tabs">`;
+  let h=`<div class="top"><b>Pit Wall Dynasty</b><span>${esc(tn())} · ${CATS[S.cat].n} · Temporada ${S.season}, corrida ${Math.min(S.race,RACES)} de ${RACES}</span><span title="Pontos de habilidade disponíveis">Pontos de habilidade: ${fmt1(S.sp)}</span><span class="money ${S.money<0?"neg":""}">${S.money<0?"−":""}${f(Math.abs(S.money))}</span></div><div class="tabs">`;
   [["squad","Equipe"],["cat","Categoria"],["driver","Piloto"],["eng","Engenheiro"],["mech","Mecânico"],["team","Kart"],["spon","Patrocínio"],["qual","Qualificação"],["race","Corrida"],["table","Campeonato"]].forEach(([k,t])=>{h+=`<button class="${S.view===k?"on":""}" data-act="tab" data-v="${k}">${t}</button>`});
   h+="</div>";
   if(S.money<0)h+="<div class=\"msg\">Atenção: o caixa está negativo. Melhore os resultados ou troque de patrocinador.</div>";
