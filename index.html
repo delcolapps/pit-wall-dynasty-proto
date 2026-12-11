@@ -118,7 +118,7 @@ SP.forEach(s=>{s.pay=Math.round(s.pay*BAL.spz/50)*50;s.bonus=Math.round(s.bonus*
 function mul(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 let S,lap=LAPS,timer=null,intro=true;
 const BALV=8;
-function fresh(){return{bv:BALV,plv:0,elv:0,mlv:0,bars:[20,20,20,20],sp:0,spt:0,agg:[1,1,1],team:"",cat:0,pend:null,cp:CATS.map(()=>({})),tcat:null,maxcat:0,season:1,race:1,money:BAL.start,lv:{motor:1,chassi:1,susp:1,shop:0},hire:{driver:null,eng:null,mech:null},sponsor:-1,rep:0,pts:{},last:null,phase:"prep",view:"squad",msg:"",cr:false,sel:{tire:1,pace:1},seed:Math.floor(Math.random()*1e9)}}
+function fresh(){return{bv:BALV,plv:0,elv:0,mlv:0,bars:[20,20,20,20],sp:0,spt:0,agg:[1,1,1],team:"",cat:0,pend:null,cp:CATS.map(()=>({})),cw:CATS.map(()=>({})),wins:{},tcat:null,maxcat:0,season:1,race:1,money:BAL.start,lv:{motor:1,chassi:1,susp:1,shop:0},hire:{driver:null,eng:null,mech:null},sponsor:-1,rep:0,pts:{},last:null,phase:"prep",view:"squad",msg:"",cr:false,sel:{tire:1,pace:1},seed:Math.floor(Math.random()*1e9)}}
 function save(){try{localStorage.setItem("pwd-proto-1",JSON.stringify(S))}catch(e){}}
 function load(){try{const j=localStorage.getItem("pwd-proto-1");if(j)return JSON.parse(j)}catch(e){}return null}
 const TRK={reta:{n:"Circuito de retas",m:1.3,c:0.7,d:"Muitas retas longas: motor e a barra Reta pesam mais; o carro sofre mais."},curva:{n:"Circuito travado",m:0.7,c:1.3,d:"Muitas curvas: chassi e a barra Curva pesam mais; os pneus sofrem mais."},mista:{n:"Circuito misto",m:1,c:1,d:"Equilibrado: motor e chassi pesam igual."}};
@@ -195,6 +195,7 @@ function runRace(){
   const fin=frames[LAPS-1],me=fin.findIndex(k=>k.n==="Você"),pos=me+1,dnf=!!fin[me].d;
   const rows=fin.map((k,i)=>({n:k.n,d:k.d,pts:k.d?0:(PTS[i]||0),t:k.t,g:k.g}));
   rows.forEach(r=>{S.pts[r.n]=(S.pts[r.n]||0)+r.pts;S.cp[S.cat][r.n]=(S.cp[S.cat][r.n]||0)+r.pts});
+  if(rows[0]&&!rows[0].d){const w=rows[0].n;S.wins[w]=(S.wins[w]||0)+1;S.cw[S.cat][w]=(S.cw[S.cat][w]||0)+1}
   const sp=SP[S.sponsor]||{pay:0,tgt:0,bonus:0},prize=dnf?0:Math.round((PRIZE[pos-1]||0)*CATS[S.cat].pm*BAL.prz),bonus=(!dnf&&sp.tgt&&pos<=sp.tgt)?sp.bonus:0,salary=sal(),entry=BAL.fee[S.cat],maint=BAL.maint*kl();
   const net=prize+sp.pay+bonus-salary-entry-maint;S.money+=net;
   const g=skpts(S.cat,pos,dnf),was=SP.filter(s=>S.rep>=s.req).length;S.sp+=g;S.spt+=g;S.rep=S.spt;const unl=SP.filter(s=>S.rep>=s.req).slice(was).map(s=>s.n);
@@ -203,11 +204,11 @@ function runRace(){
   clearInterval(timer);timer=setInterval(()=>{lap++;render();if(lap>=LAPS)clearInterval(timer)},450);
 }
 function endSeason(){
-  const all=["Você"].concat(AIN).map(n=>[n,S.pts[n]||0]).sort((a,b)=>b[1]-a[1]);
+  const all=["Você"].concat(AIN).map(n=>[n,S.pts[n]||0,S.wins[n]||0]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]);
   const rank=all.findIndex(a=>a[0]==="Você"),rw=Math.round(([8000,5000,3000][rank]||0)*CATS[S.cat].pm*BAL.prz);
   S.money+=rw;
   S.msg="Temporada "+S.season+" encerrada: você ficou em "+(rank+1)+"º no campeonato. Prêmio: "+f(rw)+"."+(S.cat<4&&rank<3?" Você conquistou o direito de subir de categoria.":"")+(S.cat>0&&rank>6?" Sua equipe ficou entre as 3 últimas e caiu de categoria: desça na aba Categoria para continuar.":"");
-  S.pend=(S.cat<4&&rank<3)?"up":((S.cat>0&&rank>6)?"down":null);S.season++;S.race=1;S.pts={};newRace();S.view="cat";
+  S.pend=(S.cat<4&&rank<3)?"up":((S.cat>0&&rank>6)?"down":null);S.season++;S.race=1;S.pts={};S.wins={};newRace();S.view="cat";
 }
 function nextRace(){S.phase="prep";S.last=null;S.race++;if(S.race>RACES)endSeason();else{newRace();S.view="qual"}}
 function act(a,v){
@@ -216,7 +217,7 @@ function act(a,v){
   if(a==="enter"){const el=document.getElementById("tname"),n=((el&&el.value)||"").trim().slice(0,24);if(!n){S.msg="Escolha um nome para a equipe antes de entrar."}else if(AIN.some(x=>x.toLowerCase()===n.toLowerCase())){S.msg="Esse nome já é de uma equipe rival. Escolha outro nome."}else{S.team=n;S.view="squad";intro=false}}
   else if(a==="tab"){S.view=v;if(v==="table")S.tcat=null}
   else if(a==="tcat")S.tcat=+v;
-  else if(a==="catup"||a==="catdown"){const ok=(a==="catup"&&S.pend==="up")||(a==="catdown"&&S.pend==="down");if(!ok)S.msg="Você ainda não conquistou o direito de subir. Termine entre os 3 primeiros no fim da temporada.";else{S.cat+=a==="catup"?1:-1;S.maxcat=Math.max(S.maxcat,S.cat);S.pend=null;S.pts={};newRace();S.msg=(a==="catup"?"Você subiu para ":"Você desceu para ")+CATS[S.cat].n+". Força média dos rivais: "+fieldAvg().toFixed(1)+"."}}
+  else if(a==="catup"||a==="catdown"){const ok=(a==="catup"&&S.pend==="up")||(a==="catdown"&&S.pend==="down");if(!ok)S.msg="Você ainda não conquistou o direito de subir. Termine entre os 3 primeiros no fim da temporada.";else{S.cat+=a==="catup"?1:-1;S.maxcat=Math.max(S.maxcat,S.cat);S.pend=null;S.pts={};S.wins={};newRace();S.msg=(a==="catup"?"Você subiu para ":"Você desceu para ")+CATS[S.cat].n+". Força média dos rivais: "+fieldAvg().toFixed(1)+"."}}
   else if(a==="hire"){const[r,i]=v.split(":");if(S.phase==="result")S.msg="Veja o resultado e avance para a próxima corrida antes de trocar a equipe.";else if(S.hire[r]===+i)S.msg="Esse profissional já está na equipe.";else if(r==="driver"?(CAND.driver[+i][1]-1>BAL.pcap[S.cat]):(+i>BAL.scap[S.cat]))S.msg="Profissionais desse nível só assinam com equipes de categorias maiores.";else{const fee=hireFee(r,+i);if(S.money<fee)S.msg="Dinheiro insuficiente para a taxa de contratação ("+f(fee)+").";else{S.money-=fee;S.hire[r]=+i;setLV(r,CAND[r][+i][1]-1);if(r==="driver")S.bars=eqBars(S.plv);S.msg=RN[r][0]+" contratado: "+CAND[r][+i][0]+(fee?". Taxa paga: "+f(fee)+".":".")}}}
   else if(a==="up"){const c=up(v);if(S.lv[v]>=5)S.msg="Esse item já está no máximo.";else if(S.lv[v]>=BAL.kcap[S.cat])S.msg="Limite desta categoria. Suba de categoria para melhorar mais o kart.";else if(S.money<c)S.msg="Dinheiro insuficiente para essa melhoria.";else{S.money-=c;S.lv[v]++}}
   else if(a==="shop"){const c=shopCost();if(S.lv.shop>=3)S.msg="A oficina já está no máximo.";else if(S.money<c)S.msg="Dinheiro insuficiente para melhorar a oficina.";else{S.money-=c;S.lv.shop++}}
@@ -278,11 +279,11 @@ result(){
   <p class="note">Pontos de habilidade ganhos: +${fmt1(R.skp||0)}. Disponíveis: ${fmt1(S.sp)}. Reputação (total ganho): ${fmt1(S.rep)}.${R.unl&&R.unl.length?" Novo patrocinador disponível: "+R.unl.join(", ")+".":""}</p><p><button class="go" data-act="next">${S.race>=RACES?"Encerrar temporada":"Próxima corrida"}</button></p>`;
   return h},
 table(){
-  const k=S.tcat==null?S.cat:S.tcat,cp=S.cp[k]||{},cur=k===S.cat;
-  const all=["Você"].concat(AIN).map(n=>[n,cp[n]||0,S.pts[n]||0]).sort((a,b)=>b[1]-a[1]||(cur?b[2]-a[2]:0));
-  let h=`<h2>Campeonato</h2>${tip("Cada categoria tem a sua tabela de pontos. Os pontos ficam salvos e só zeram no botão Reiniciar jogo. Pontos por posição, do 1º ao 10º: 25, 18, 15, 12, 10, 8, 6, 4, 2 e 1; quem abandona não pontua. A subida e a queda de categoria dependem da classificação de cada temporada: os 3 primeiros podem subir e os 3 últimos caem.")}<div class="opts">`+CATS.map((c,i)=>`<button class="${i===k?"sel":""}${i>S.maxcat?" off":""}" data-act="tcat" data-v="${i}"${i>S.maxcat?" disabled":""}>${c.n}${i===S.cat?" (atual)":""}${i>S.maxcat?" 🔒":""}</button>`).join("")+`</div>`;
-  h+=`<div class="wrap"><table><tr><th class="n">Pos.</th><th>Equipe</th><th class="n">Pontos</th>${cur?`<th class="n">Temporada ${S.season}</th>`:""}</tr>`;
-  all.forEach((a,i)=>{h+=`<tr class="${a[0]==="Você"?"me":""}"><td class="n">${i+1}</td><td>${esc(dn(a[0]))}</td><td class="n">${a[1]}</td>${cur?`<td class="n">${a[2]}</td>`:""}</tr>`});
+  const k=S.tcat==null?S.cat:S.tcat,cp=S.cp[k]||{},cw=S.cw[k]||{},cur=k===S.cat;
+  const all=["Você"].concat(AIN).map(n=>[n,cp[n]||0,S.pts[n]||0,cw[n]||0]).sort((a,b)=>b[1]-a[1]||b[3]-a[3]||(cur?b[2]-a[2]:0));
+  let h=`<h2>Campeonato</h2>${tip("Cada categoria tem a sua tabela de pontos. Os pontos ficam salvos e só zeram no botão Reiniciar jogo. Pontos por posição, do 1º ao 10º: 25, 18, 15, 12, 10, 8, 6, 4, 2 e 1; quem abandona não pontua. Em empate de pontos, fica à frente quem tem mais vitórias. A subida e a queda de categoria dependem da classificação de cada temporada: os 3 primeiros podem subir e os 3 últimos caem.")}<div class="opts">`+CATS.map((c,i)=>`<button class="${i===k?"sel":""}${i>S.maxcat?" off":""}" data-act="tcat" data-v="${i}"${i>S.maxcat?" disabled":""}>${c.n}${i===S.cat?" (atual)":""}${i>S.maxcat?" 🔒":""}</button>`).join("")+`</div>`;
+  h+=`<div class="wrap"><table><tr><th class="n">Pos.</th><th>Equipe</th><th class="n">Pontos</th><th class="n">Vitórias</th>${cur?`<th class="n">Temporada ${S.season}</th>`:""}</tr>`;
+  all.forEach((a,i)=>{h+=`<tr class="${a[0]==="Você"?"me":""}"><td class="n">${i+1}</td><td>${esc(dn(a[0]))}</td><td class="n">${a[1]}</td><td class="n">${a[3]}</td>${cur?`<td class="n">${a[2]}</td>`:""}</tr>`});
   return h+`</table></div><p class="note">${CATS[k].n}: pontos acumulados em todas as temporadas. Categorias com cadeado só liberam quando você sobe até elas.${cur?" A coluna da temporada mostra a disputa atual, que define quem sobe e quem cai.":""}</p>`}
 };
 const tip=t=>`<div class="tip"><b>Como funciona</b>${t}</div>`;
@@ -298,7 +299,7 @@ function staffView(r,nohead){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const tn=()=>S.team||"Sua equipe";
 V.cat=()=>{
-  const c=CATS[S.cat],all=["Você"].concat(AIN).map(n=>[n,S.pts[n]||0]).sort((a,b)=>b[1]-a[1]),rk=all.findIndex(a=>a[0]==="Você")+1,top=S.cat>=CATS.length-1;
+  const c=CATS[S.cat],all=["Você"].concat(AIN).map(n=>[n,S.pts[n]||0,S.wins[n]||0]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]),rk=all.findIndex(a=>a[0]==="Você")+1,top=S.cat>=CATS.length-1;
   let h="<h2>Categoria</h2>"+tip("Sua equipe disputa uma categoria por temporada. No fim das 6 corridas, os 3 primeiros ganham o direito de subir e os 3 últimos caem para a categoria de baixo. Categorias maiores têm rivais mais fortes e prêmios maiores, e nelas a estratégia pesa mais e a sorte menos. Nas primeiras, o dinheiro decide; nas últimas, só dinheiro não basta."+(BAL.fee[S.cat]?" Cada corrida cobra uma taxa de inscrição, que cresce com a categoria."+(BAL.sg>1?" Os salários também sobem a cada categoria.":""):""));
   h+=`<div class="card act"><b>${c.n}</b> <span class="note">Categoria ${S.cat+1} de ${CATS.length}</span><p class="note">${c.d}</p><p class="note">Força média dos rivais: ${fieldAvg().toFixed(1)}. Prêmios ×${(c.pm*BAL.prz).toFixed(1)}. Inscrição por corrida: ${BAL.fee[S.cat]?f(BAL.fee[S.cat]):"grátis"}. Limite do kart: nível ${BAL.kcap[S.cat]}. Peso da estratégia: ×${BAL.sm[S.cat].toFixed(1)}. Sua posição no campeonato: ${rk}º de 10.</p></div>`;
   if(S.pend==="down")h+=`<div class="msg" style="border-left-color:#ff7a70">Sua equipe caiu de categoria: terminou entre as 3 últimas. Você precisa ir para a categoria inferior para continuar.<p><button class="go" data-act="catdown">Descer para ${CATS[S.cat-1].n}</button></p></div>`;
@@ -372,6 +373,7 @@ if(!S.hire)S.hire={driver:null,eng:null,mech:null};
 if(S.rep===undefined){S.rep=0;S.sponsor=-1}
 if(S.cat===undefined){S.cat=0;S.pend=null}
 if(!S.cp)S.cp=CATS.map((_,i)=>i===S.cat?Object.assign({},S.pts||{}):{});
+if(!S.wins)S.wins={};if(!S.cw)S.cw=CATS.map(()=>({}));
 if(S.maxcat===undefined)S.maxcat=S.cat;
 if(!S.track)S.track="mista";if(S.elv===undefined)S.elv=0;if(S.mlv===undefined)S.mlv=0;if(S.lv&&S.lv.susp===undefined)S.lv.susp=1;
 if(!S.bars||S.bars.length!==4)S.bars=eqBars(S.plv||0);
